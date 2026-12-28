@@ -45,6 +45,14 @@ input,textarea,select{font:inherit;width:100%;padding:10px;margin:0 0 8px;border
 summary{margin:4px 0 12px;cursor:pointer}
 #msg{position:fixed;bottom:16px;left:16px;right:16px;max-width:420px;margin:auto;background:var(--t);color:var(--bg);padding:12px;border-radius:10px}
 footer{border-top:1px solid var(--s);margin-top:40px}
+[hidden]{display:none!important}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:4px}
+nav a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;background:var(--s);font-size:.74rem;line-height:1.2;text-align:center}
+nav a[aria-current]{background:var(--v);color:#fff;border:0}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:640px){nav{display:none}nav.open{display:grid;grid-template-columns:repeat(3,1fr)}}
+.bulle{width:fit-content;max-width:80%;margin:6px 0;padding:8px 12px;border-radius:14px 14px 14px 4px;background:var(--s);overflow-wrap:anywhere}
+.bulle.moi{margin-left:auto;background:var(--v);color:#fff;border-radius:14px 14px 4px 14px}
 </style>
 </head>
 <body>
@@ -74,8 +82,8 @@ const CONFIG = {
   CONTACT: ''         // adresse e-mail
 };
 
-const CATS={libres:'Discussions libres',culture:'Culture générale',universite:'Vie universitaire',actualites:'Actualités et société',education:'Éducation et orientation',debats:'Débats et opinions',loisirs:'Culture et divertissement'};
-const NAV={accueil:'Accueil',discussions:'Discussions',culture:'Culture générale',universite:'Vie universitaire',actualites:'Actualités',debats:'Débats',soutenir:'Soutenir le projet',apropos:'À propos'};
+const CATS={libres:'Discussions libres',culture:'Culture générale',universite:'Vie universitaire',actualites:'Actualités et société',education:'Éducation et orientation',debats:'Débats et opinions',loisirs:'Culture et divertissement',conseils:'Conseils d’apprentissage',solidarite:'Solidarité'};
+const NAV={accueil:'Accueil',discussions:'Discussions',direct:'En direct',solidarite:'Solidarité',conseils:'Conseils',culture:'Culture générale',universite:'Vie universitaire',actualites:'Actualités',debats:'Débats',soutenir:'Soutenir le projet',apropos:'À propos'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
@@ -94,15 +102,15 @@ function toast(m){const el=$('#msg');el.textContent=m;el.hidden=false;clearTimeo
 function card(p){
   const n=posts.filter(x=>x.parent_id===p.id).length;
   return `<article class="card${p.parent_id?' reply':''}">${p.parent_id?'':`<h3><a href="#fil-${p.id}">${esc(p.title)}</a></h3>`}
-  <div class="mini">${esc(p.author)}, ${new Date(p.created_at).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}${p.parent_id?'':`, ${CATS[p.category]}, réponses : ${n}`}</div>
-  <p>${esc(p.body)}</p><div class="actions"><button data-a="like" data-id="${p.id}">👍 ${+p.likes}</button><button data-a="share" data-id="${p.parent_id||p.id}">Copier le lien</button><button data-a="report" data-id="${p.id}">Signaler</button></div></article>`;
+  <div class="mini">${esc(p.author)}, ${new Date(p.created_at).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}${p.parent_id?'':`, ${CATS[p.category]}${p.category==='solidarite'?'':`, réponses : ${n}`}`}</div>
+  <p>${esc(p.body)}</p><div class="actions">${p.category==='solidarite'&&!p.parent_id?`<button data-a="help" data-id="${p.id}">Je peux aider</button>`:''}<button data-a="like" data-id="${p.id}">👍 ${+p.likes}</button><button data-a="share" data-id="${p.parent_id||p.id}">Copier le lien</button><button data-a="report" data-id="${p.id}">Signaler</button></div></article>`;
 }
 
 function list(){
   const box=$('#liste');if(!box)return;
   const r=route(),t=tid(),tops=posts.filter(p=>!p.parent_id).sort((a,b)=>b.id-a.id);
   if(t){
-    const top=posts.find(p=>p.id===t);
+    const top=posts.find(p=>p.id===t);if($('#main form'))$('#main form').hidden=top?.category==='solidarite';
     box.innerHTML=top?card(top)+posts.filter(p=>p.parent_id===t).sort((a,b)=>a.id-b.id).map(card).join(''):'<p>Discussion introuvable ou retirée.</p>';
     return;
   }
@@ -127,26 +135,30 @@ async function load(){
 
 function view(){
   const r=route();
-  $('#nav').innerHTML=Object.entries(NAV).map(([k,v])=>`<a href="#${k}"${k===r?' aria-current="page"':''}>${v}</a>`).join('');
+  if(live&&r!=='salon-'+live){sb.rpc('finir',{s:live,motif:'quitter'}).then();live=null}
+  $('#nav').innerHTML=Object.entries(NAV).map(([k,v])=>`<a href="#${k}"${k===r?' aria-current="page"':''}>${ico(k)}${v}</a>`).join('');
   $('#nav').classList.remove('open');
   const demo=sb?'':'<p class="card">Mode démo : les messages restent sur cet appareil et ne sont pas partagés.</p>';
   const pseudo=`<input name="author" required minlength="2" maxlength="30" placeholder="Ton pseudonyme" aria-label="Ton pseudonyme" value="${esc(store('pseudo'))}">`;
   const area='<textarea name="body" required maxlength="2000" rows="4" placeholder="Ton message" aria-label="Ton message"></textarea>';
   let h;
-  if(r==='soutenir')h=`<h1>Soutenir KAAY GNU DJOKO</h1><p>KAAY GNU DJOKO est un projet communautaire conçu pour rapprocher les étudiants, encourager le partage des connaissances et construire un espace d’expression accessible à tous.</p><p>Votre contribution, quelle que soit sa valeur, nous aide à assurer le développement, l’entretien et l’amélioration de cette plateforme. Ensemble, faisons grandir cette initiative !</p>
+  if(sid())h=`<h2>Conversation privée</h2><p class="mini">Les autres visiteurs ne la voient pas. La modération peut la consulter.</p><div id="chat">Connexion…</div><form data-chat hidden><input name="body" required maxlength="500" autocomplete="off" placeholder="Ton message" aria-label="Ton message"><button>Envoyer</button></form><p class="actions"><button data-a="fin" data-m="quitter">Terminer</button><button data-a="fin" data-m="signaler">Signaler</button><button data-a="fin" data-m="resolu" id="ok" hidden>Besoin comblé</button></p>`;
+  else if(r==='direct')h=`<h1>Discuter en direct</h1><p>Appuie et discute avec une autre personne connectée.</p><p class="card">18 ans et plus. Texte seulement, respect obligatoire, pas de drague. Ne donne ni ton numéro ni ton adresse. Tu peux terminer ou signaler à tout moment.</p><button data-a="direct">J’accepte, trouver quelqu’un</button>`;
+  else if(r==='soutenir')h=`<h1>Soutenir KAAY GNU DJOKO</h1><p>KAAY GNU DJOKO est un projet communautaire conçu pour rapprocher les étudiants, encourager le partage des connaissances et construire un espace d’expression accessible à tous.</p><p>Votre contribution, quelle que soit sa valeur, nous aide à assurer le développement, l’entretien et l’amélioration de cette plateforme. Ensemble, faisons grandir cette initiative !</p>
     ${CONFIG.LIEN_DON?`<a class="btn" href="${esc(CONFIG.LIEN_DON)}" target="_blank" rel="noopener">Faire un don</a>`:'<button disabled>Faire un don (bientôt disponible)</button>'}
     ${CONFIG.WAVE?`<p>Wave : ${esc(CONFIG.WAVE)}</p>`:''}${CONFIG.ORANGE_MONEY?`<p>Orange Money : ${esc(CONFIG.ORANGE_MONEY)}</p>`:''}
     <h2>Utilisation des dons</h2><p>Hébergement, nom de domaine, entretien et nouvelles fonctionnalités. Un bilan des dons et des dépenses sera publié ici.</p><p>Les dons sont facultatifs : participer reste gratuit.</p>`;
   else if(r==='apropos')h=`<h1>À propos</h1><p>KAAY GNU DJOKO est une initiative communautaire qui vise à créer un espace d’expression, de dialogue et de partage entre les étudiants de l’Université Gaston Berger et toute personne intéressée par les échanges intellectuels.</p><p>Notre ambition est de favoriser la connaissance, la solidarité, l’ouverture d’esprit et le dialogue constructif. Ici, nous ne cherchons pas à créer des relations amoureuses, mais à rapprocher les esprits autour des idées.</p><h2>Nos valeurs</h2><ul><li>Liberté d’expression</li><li>Respect mutuel</li><li>Solidarité</li><li>Partage des connaissances</li><li>Ouverture d’esprit</li><li>Responsabilité</li></ul>`;
-  else if(r==='regles')h=`<h1>Règles et informations</h1><h2>Règles de la communauté</h2><p>Débats des idées, respecte les personnes. Insultes, harcèlement, discrimination, spam, drague et publication d’informations privées sont interdits.</p><h2>Conditions d’utilisation</h2><p>Chacun est responsable de ses messages. La modération peut masquer ou supprimer tout contenu contraire aux règles ou à la loi.</p><h2>Politique de confidentialité</h2><p>Aucun nom réel, e-mail ni numéro n’est demandé. Sont enregistrés : ton pseudonyme, tes messages, leurs dates, tes réactions, tes signalements et un identifiant technique, jamais affiché, qui sert à limiter les abus. Les hébergeurs peuvent conserver ton adresse IP dans leurs journaux techniques.</p><h2>Contact et suggestions</h2><p>${CONFIG.CONTACT?`<a href="mailto:${esc(CONFIG.CONTACT)}">${esc(CONFIG.CONTACT)}</a>`:'Adresse bientôt disponible.'}</p>`;
+  else if(r==='regles')h=`<h1>Règles et informations</h1><h2>Règles de la communauté</h2><p>Débats des idées, respecte les personnes. Insultes, harcèlement, discrimination, spam, drague et publication d’informations privées sont interdits.</p><h2>Conditions d’utilisation</h2><p>Chacun est responsable de ses messages. La modération peut masquer ou supprimer tout contenu contraire aux règles ou à la loi.</p><h2>Politique de confidentialité</h2><p>Aucun nom réel, e-mail ni numéro n’est demandé. Sont enregistrés : ton pseudonyme, tes messages, leurs dates, tes réactions, tes signalements et un identifiant technique, jamais affiché, qui sert à limiter les abus. Les conversations privées sont aussi enregistrées et la modération peut les consulter. Les hébergeurs peuvent conserver ton adresse IP dans leurs journaux techniques.</p><h2>Contact et suggestions</h2><p>${CONFIG.CONTACT?`<a href="mailto:${esc(CONFIG.CONTACT)}">${esc(CONFIG.CONTACT)}</a>`:'Adresse bientôt disponible.'}</p>`;
   else if(tid())h=`${demo}<a href="#discussions">Retour aux discussions</a><div id="liste">Chargement…</div><form>${pseudo}${area}<button>Répondre</button></form>`;
-  else if(r==='discussions'||CATS[r])h=`<h1>${CATS[r]||'Discussions'}</h1>${demo}<div class="tabs">${Object.entries({discussions:'Tout',...CATS}).map(([k,v])=>`<a href="#${k}"${k===r?' aria-current="page"':''}>${v}</a>`).join('')}</div>
+  else if(r==='discussions'||CATS[r])h=`<h1>${CATS[r]||'Discussions'}</h1>${demo}${INTRO[r]||''}<div class="tabs">${Object.entries({discussions:'Tout',...CATS}).map(([k,v])=>`<a href="#${k}"${k===r?' aria-current="page"':''}>${v}</a>`).join('')}</div>
     <input id="q" type="search" placeholder="Rechercher un sujet" aria-label="Rechercher un sujet">
     <details><summary class="btn">Nouveau sujet</summary><form>${pseudo}<select name="category" aria-label="Catégorie">${Object.entries(CATS).map(([k,v])=>`<option value="${k}"${k===r?' selected':''}>${v}</option>`).join('')}</select><input name="title" required maxlength="120" placeholder="Titre du sujet" aria-label="Titre du sujet">${area}<button>Publier</button></form></details><div id="liste">Chargement…</div>`;
-  else h=`<section class="hero"><span class="mark" role="img" aria-label="Logo KAAY GNU DJOKO"></span><div><h1>Bienvenue dans ton espace de discussion !</h1><p>Ici, chaque idée compte. Viens échanger, apprendre, débattre et partager avec la communauté UGB.</p><a class="btn" href="#discussions">Entrer dans la discussion</a><a class="btn sec" href="#soutenir">Soutenir le projet</a></div></section>${demo}<p id="stats" class="mini"></p><h2>Discussions récentes</h2><div id="liste">Chargement…</div>`;
+  else h=`<section class="hero"><span class="mark" role="img" aria-label="Logo KAAY GNU DJOKO"></span><div><h1>Bienvenue dans ton espace de discussion !</h1><p>Ici, chaque idée compte. Viens échanger, apprendre, débattre et partager avec la communauté UGB.</p><a class="btn" href="#discussions">Entrer dans la discussion</a><a class="btn" href="#direct">Discuter en direct</a><a class="btn sec" href="#soutenir">Soutenir le projet</a></div></section>${demo}<p id="stats" class="mini"></p><h2>Discussions récentes</h2><div id="liste">Chargement…</div>`;
   $('#main').innerHTML=h;
+  if(r==='solidarite')$('#main details').innerHTML=`<summary class="btn">Faire une demande discrète</summary><form><input type="hidden" name="author" value="Anonyme"><input type="hidden" name="category" value="solidarite"><input name="title" required maxlength="120" placeholder="De quoi as-tu besoin ?" aria-label="De quoi as-tu besoin ?">${area}<button>Envoyer ma demande</button></form>`;
   if($('#q'))$('#q').oninput=list;
-  scrollTo(0,0);load();
+  scrollTo(0,0);load();etat();mes();
 }
 
 // Session anonyme, invisible pour l'étudiant, créée au premier envoi
@@ -160,11 +172,12 @@ async function session(){
 
 document.addEventListener('submit',async e=>{
   e.preventDefault();
-  const f=e.target,d=Object.fromEntries(new FormData(f)),t=tid();
+  const f=e.target;if('chat' in f.dataset)return envoyer(f);
+  const d=Object.fromEntries(new FormData(f)),t=tid();
   for(const k in d)d[k]=d[k].trim();
   if(!d.body||d.author.length<2||d.title==='')return toast('Remplis tous les champs (pseudo : 2 caractères au moins).');
   if(t){d.parent_id=t;d.category=posts.find(p=>p.id===t)?.category;if(!d.category)return}
-  store('pseudo',d.author);
+  if(d.category==='solidarite')d.author='Anonyme';else store('pseudo',d.author);
   const b=f.querySelector('button');b.disabled=true;
   if(sb){
     if(!await session())return b.disabled=false;
@@ -177,6 +190,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const id=+b.dataset.id,a=b.dataset.a;
+  if(a==='direct'||a==='help'||a==='fin')return prive(a,id,b);
   if(a==='share'){
     const url=location.href.split('#')[0]+'#fil-'+id;
     try{await navigator.clipboard.writeText(url);toast('Lien copié')}catch{prompt('Copie ce lien',url)}
@@ -191,6 +205,64 @@ document.addEventListener('click',async e=>{
   if(a==='report')toast(sb?'Merci, le signalement est enregistré.':'Mode démo : signalement non envoyé.');
   load();
 });
+
+const ICONS={accueil:'M3 11l9-8 9 8M5 10v10h14V10',discussions:'M4 5h16v11H9l-5 4z',direct:'M13 2L4 14h7l-1 8 9-12h-7z',solidarite:'M12 20S4 15 4 9a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z',conseils:'M9 18h6M10 21h4M12 3a6 6 0 00-3 11v1h6v-1a6 6 0 00-3-11z',culture:'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c4 5 4 13 0 18-4-5-4-13 0-18',universite:'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5',actualites:'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',debats:'M3 4h12v9H8l-5 4zM18 9h3v11l-4-3h-7',soutenir:'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10 3 8 3s-1 4 4 4c5 0 6-4 4-4s-4 4-4 4',apropos:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7v.1'};
+const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
+const INTRO={
+conseils:'<ul><li><b>Rappel actif :</b> ferme le cahier et retrouve le cours de mémoire.</li><li><b>Révisions espacées :</b> revois le lendemain, puis quelques jours après, puis la semaine suivante.</li><li><b>Pomodoro :</b> 25 minutes sans téléphone, puis 5 minutes de pause.</li><li><b>Explique à un camarade :</b> ce qui bloque est à revoir.</li><li><b>Anciens sujets :</b> entraîne-toi en temps limité.</li><li><b>Sommeil :</b> évite la nuit blanche avant l’examen.</li></ul><p>Partage aussi tes méthodes ci-dessous.</p>',
+solidarite:'<p>Besoin d’un ticket resto ou d’un autre coup de main ? Ta demande s’affiche sans ton nom, et la personne qui veut aider te parle en privé.</p><p class="card">18 ans et plus. N’envoie jamais d’argent à l’avance. Personne ne doit rien te demander en échange de son aide. Rencontrez-vous dans un lieu public et signale tout abus.</p><h3>Mes conversations privées</h3><div id="mes"><p class="mini">Aucune pour le moment.</p></div>'};
+let live=null,tries=0;
+const sid=()=>route().startsWith('salon-')?route().slice(6):'';
+const erreur=e=>toast(e.code==='P0001'?e.message:'Action impossible pour le moment.');
+
+async function prive(a,id,b){
+  if(!sb)return toast('Disponible une fois le site connecté à Supabase.');
+  if(!await session())return;
+  if(a==='fin'){
+    if(b.dataset.m==='signaler'&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer le signalement';return}
+    const {error}=await sb.rpc('finir',{s:sid(),motif:b.dataset.m});
+    if(error)return erreur(error);
+    return etat();
+  }
+  const {data,error}=a==='direct'?await sb.rpc('direct'):await sb.rpc('aider',{d:id});
+  if(error)return erreur(error);
+  location.hash='salon-'+data;
+}
+
+async function envoyer(f){
+  const t=f.body.value.trim();if(!t||!sb)return;
+  const {error}=await sb.rpc('envoyer',{s:sid(),t});
+  if(error)return erreur(error);
+  f.reset();etat();
+}
+
+async function etat(){
+  const s=sid(),box=$('#chat');if(!s||!box||!sb)return;
+  const {data,error}=await sb.rpc('etat',{s});
+  if(s!==sid())return;
+  if(error){box.textContent='Conversation indisponible.';return}
+  live=data.direct&&!data.ferme?s:null;
+  if(data.attente&&!data.ferme&&++tries%4===0){
+    const {data:n}=await sb.rpc('direct',{ancien:s});
+    if(n&&n!==s&&s===sid())location.replace('#salon-'+n);
+    return;
+  }
+  $('#ok').hidden=!data.demandeur||data.ferme;
+  $('#main form').hidden=data.ferme||data.attente;
+  const html=data.msgs.map(m=>`<div class="bulle${m.moi?' moi':''}">${esc(m.body)}</div>`).join('')
+    +(data.ferme?`<p>Conversation terminée.</p>${data.direct?'<button data-a="direct">Trouver quelqu’un d’autre</button>':''}`
+    :data.attente?'<p>On cherche quelqu’un, reste sur cette page.</p>'
+    :data.msgs.length?'':'<p>Vous êtes connectés. Dis bonjour !</p>');
+  if(box.vu!==html){box.vu=html;box.innerHTML=html;box.lastElementChild?.scrollIntoView({block:'nearest'})}
+}
+
+async function mes(){
+  if(!sb||route()!=='solidarite')return;
+  if(!(await sb.auth.getSession()).data.session)return;
+  const {data}=await sb.rpc('mes_salons');
+  if(data?.length&&$('#mes'))$('#mes').innerHTML=data.map(x=>`<p><a href="#salon-${x.id}">${x.demandeur?'Aide proposée pour ta demande':'Ton aide'} : ${esc(x.titre)}</a>${x.ferme?' (terminée)':''}</p>`).join('');
+}
+setInterval(()=>{etat();mes()},3000);
 
 const theme=t=>document.documentElement.dataset.theme=t;
 theme(store('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
