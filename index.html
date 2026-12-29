@@ -53,6 +53,21 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 @media(max-width:640px){nav{display:none}nav.open{display:grid;grid-template-columns:repeat(3,1fr)}}
 .bulle{width:fit-content;max-width:80%;margin:6px 0;padding:8px 12px;border-radius:14px 14px 14px 4px;background:var(--s);overflow-wrap:anywhere}
 .bulle.moi{margin-left:auto;background:var(--v);color:#fff;border-radius:14px 14px 4px 14px}
+.enligne{display:flex;align-items:center;gap:7px;font-size:.9rem;margin:6px 0}
+.enligne::before{content:'';width:9px;height:9px;border-radius:50%;background:#22C55E}
+.radar{position:relative;width:170px;height:170px;margin:20px auto 8px;display:grid;place-items:center}
+.radar i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--l);opacity:0;animation:onde 2.4s ease-out infinite}
+.radar i:nth-child(2){animation-delay:.8s}.radar i:nth-child(3){animation-delay:1.6s}
+.radar .mark{animation:bat 1.2s ease-in-out infinite alternate}
+.centre{text-align:center}
+#ecrit{display:flex;align-items:center;gap:8px}
+#ecrit .bulle{display:flex;gap:4px;padding:13px 14px}
+#ecrit i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.4;animation:saut 1.2s infinite}
+#ecrit i:nth-child(2){animation-delay:.2s}#ecrit i:nth-child(3){animation-delay:.4s}
+@keyframes onde{from{transform:scale(.3);opacity:.9}to{transform:scale(1);opacity:0}}
+@keyframes bat{to{transform:scale(1.15)}}
+@keyframes saut{30%{transform:translateY(-5px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.radar i,.radar .mark,#ecrit i{animation:none}.radar i{opacity:.25}}
 </style>
 </head>
 <body>
@@ -135,15 +150,15 @@ async function load(){
 
 function view(){
   const r=route();
-  if(live&&r!=='salon-'+live){sb.rpc('finir',{s:live,motif:'quitter'}).then();live=null}
+  quitter(r);
   $('#nav').innerHTML=Object.entries(NAV).map(([k,v])=>`<a href="#${k}"${k===r?' aria-current="page"':''}>${ico(k)}${v}</a>`).join('');
   $('#nav').classList.remove('open');
   const demo=sb?'':'<p class="card">Mode démo : les messages restent sur cet appareil et ne sont pas partagés.</p>';
   const pseudo=`<input name="author" required minlength="2" maxlength="30" placeholder="Ton pseudonyme" aria-label="Ton pseudonyme" value="${esc(store('pseudo'))}">`;
   const area='<textarea name="body" required maxlength="2000" rows="4" placeholder="Ton message" aria-label="Ton message"></textarea>';
   let h;
-  if(sid())h=`<h2>Conversation privée</h2><p class="mini">Les autres visiteurs ne la voient pas. La modération peut la consulter.</p><div id="chat">Connexion…</div><form data-chat hidden><input name="body" required maxlength="500" autocomplete="off" placeholder="Ton message" aria-label="Ton message"><button>Envoyer</button></form><p class="actions"><button data-a="fin" data-m="quitter">Terminer</button><button data-a="fin" data-m="signaler">Signaler</button><button data-a="fin" data-m="resolu" id="ok" hidden>Besoin comblé</button></p>`;
-  else if(r==='direct')h=`<h1>Discuter en direct</h1><p>Appuie et discute avec une autre personne connectée.</p><p class="card">18 ans et plus. Texte seulement, respect obligatoire, pas de drague. Ne donne ni ton numéro ni ton adresse. Tu peux terminer ou signaler à tout moment.</p><button data-a="direct">J’accepte, trouver quelqu’un</button>`;
+  if(sid())h=`<h2>Conversation privée</h2><p class="mini">Les autres visiteurs ne la voient pas. La modération peut la consulter.</p><p class="enligne" hidden></p><div id="chat">${recherche?RADAR:'Connexion…'}</div><div id="ecrit" aria-live="polite" hidden><div class="bulle"><i></i><i></i><i></i></div><span class="mini">En train d’écrire…</span></div><form data-chat hidden><input name="body" required maxlength="500" autocomplete="off" placeholder="Ton message" aria-label="Ton message"><button>Envoyer</button></form><p class="actions"><button data-a="fin" data-m="quitter">Terminer</button><button data-a="fin" data-m="signaler">Signaler</button><button data-a="fin" data-m="resolu" id="ok" hidden>Besoin comblé</button></p>`;
+  else if(r==='direct')h=`<h1>Discuter en direct</h1><p>Appuie et discute avec une autre personne connectée.</p><p class="enligne" hidden></p><p class="card">18 ans et plus. Texte seulement, respect obligatoire, pas de drague. Ne donne ni ton numéro ni ton adresse. Tu peux terminer ou signaler à tout moment.</p><button data-a="direct">J’accepte, trouver quelqu’un</button>`;
   else if(r==='soutenir')h=`<h1>Soutenir KAAY GNU DJOKO</h1><p>KAAY GNU DJOKO est un projet communautaire conçu pour rapprocher les étudiants, encourager le partage des connaissances et construire un espace d’expression accessible à tous.</p><p>Votre contribution, quelle que soit sa valeur, nous aide à assurer le développement, l’entretien et l’amélioration de cette plateforme. Ensemble, faisons grandir cette initiative !</p>
     ${CONFIG.LIEN_DON?`<a class="btn" href="${esc(CONFIG.LIEN_DON)}" target="_blank" rel="noopener">Faire un don</a>`:'<button disabled>Faire un don (bientôt disponible)</button>'}
     ${CONFIG.WAVE?`<p>Wave : ${esc(CONFIG.WAVE)}</p>`:''}${CONFIG.ORANGE_MONEY?`<p>Orange Money : ${esc(CONFIG.ORANGE_MONEY)}</p>`:''}
@@ -156,6 +171,8 @@ function view(){
     <details><summary class="btn">Nouveau sujet</summary><form>${pseudo}<select name="category" aria-label="Catégorie">${Object.entries(CATS).map(([k,v])=>`<option value="${k}"${k===r?' selected':''}>${v}</option>`).join('')}</select><input name="title" required maxlength="120" placeholder="Titre du sujet" aria-label="Titre du sujet">${area}<button>Publier</button></form></details><div id="liste">Chargement…</div>`;
   else h=`<section class="hero"><span class="mark" role="img" aria-label="Logo KAAY GNU DJOKO"></span><div><h1>Bienvenue dans ton espace de discussion !</h1><p>Ici, chaque idée compte. Viens échanger, apprendre, débattre et partager avec la communauté UGB.</p><a class="btn" href="#discussions">Entrer dans la discussion</a><a class="btn" href="#direct">Discuter en direct</a><a class="btn sec" href="#soutenir">Soutenir le projet</a></div></section>${demo}<p id="stats" class="mini"></p><h2>Discussions récentes</h2><div id="liste">Chargement…</div>`;
   $('#main').innerHTML=h;
+  if(recherche&&$('#chat'))$('#chat').vu=RADAR;
+  recherche=false;compteur();
   if(r==='solidarite')$('#main details').innerHTML=`<summary class="btn">Faire une demande discrète</summary><form><input type="hidden" name="author" value="Anonyme"><input type="hidden" name="category" value="solidarite"><input name="title" required maxlength="120" placeholder="De quoi as-tu besoin ?" aria-label="De quoi as-tu besoin ?">${area}<button>Envoyer ma demande</button></form>`;
   if($('#q'))$('#q').oninput=list;
   scrollTo(0,0);load();etat();mes();
@@ -222,18 +239,18 @@ async function prive(a,id,b){
     if(b.dataset.m==='signaler'&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer le signalement';return}
     const {error}=await sb.rpc('finir',{s:sid(),motif:b.dataset.m});
     if(error)return erreur(error);
-    return etat();
+    dire(canal,'maj');return etat();
   }
   const {data,error}=a==='direct'?await sb.rpc('direct'):await sb.rpc('aider',{d:id});
   if(error)return erreur(error);
-  location.hash='salon-'+data;
+  recherche=a==='direct';location.hash='salon-'+data;
 }
 
 async function envoyer(f){
   const t=f.body.value.trim();if(!t||!sb)return;
   const {error}=await sb.rpc('envoyer',{s:sid(),t});
   if(error)return erreur(error);
-  f.reset();etat();
+  f.reset();dire(canal,'maj');etat();
 }
 
 async function etat(){
@@ -242,18 +259,22 @@ async function etat(){
   if(s!==sid())return;
   if(error){box.textContent='Conversation indisponible.';return}
   live=data.direct&&!data.ferme?s:null;
-  if(data.attente&&!data.ferme&&++tries%4===0){
-    const {data:n}=await sb.rpc('direct',{ancien:s});
-    if(n&&n!==s&&s===sid())location.replace('#salon-'+n);
-    return;
-  }
+  if(!data.ferme)brancher(s);
+  const attente=data.attente&&!data.ferme,fin=$('[data-m=quitter]');
   $('#ok').hidden=!data.demandeur||data.ferme;
   $('#main form').hidden=data.ferme||data.attente;
+  $('[data-m=signaler]').hidden=data.attente;
+  fin.hidden=data.ferme;fin.textContent=attente?'Annuler la recherche':'Terminer';
+  if(data.ferme||data.attente)$('#ecrit').hidden=true;
   const html=data.msgs.map(m=>`<div class="bulle${m.moi?' moi':''}">${esc(m.body)}</div>`).join('')
-    +(data.ferme?`<p>Conversation terminée.</p>${data.direct?'<button data-a="direct">Trouver quelqu’un d’autre</button>':''}`
-    :data.attente?'<p>On cherche quelqu’un, reste sur cette page.</p>'
+    +(data.ferme?`<p>${data.attente?'Recherche annulée.':'Conversation terminée.'}</p>${data.direct?'<button data-a="direct">Trouver quelqu’un d’autre</button>':''}`
+    :attente?RADAR
     :data.msgs.length?'':'<p>Vous êtes connectés. Dis bonjour !</p>');
   if(box.vu!==html){box.vu=html;box.innerHTML=html;box.lastElementChild?.scrollIntoView({block:'nearest'})}
+  if(attente&&++tries%4===0){
+    const {data:n}=await sb.rpc('direct',{ancien:s});
+    if(n&&n!==s&&s===sid()){history.replaceState(null,'','#salon-'+n);live=n}
+  }
 }
 
 async function mes(){
@@ -264,6 +285,33 @@ async function mes(){
 }
 setInterval(()=>{etat();mes()},3000);
 
+const RADAR='<div class="radar"><i></i><i></i><i></i><span class="mark"></span></div><p class="centre">Recherche d’un partenaire…<br><span class="mini">Reste sur cette page.</span></p>';
+let recherche=false,canal=null,canalId='',frappe=0,tEcrit;
+const moi=store('vid')||Math.random().toString(36).slice(2);store('vid',moi);
+const dire=(c,e)=>{c?.send({type:'broadcast',event:e,payload:{}})};
+function compteur(){document.querySelectorAll('.enligne').forEach(e=>{e.textContent=online+(online>1?' personnes':' personne')+' en ligne sur le site';e.hidden=!online})}
+function ecrit(oui){const z=$('#ecrit');if(!z)return;z.hidden=!oui;clearTimeout(tEcrit);if(oui)tEcrit=setTimeout(()=>z.hidden=true,3000)}
+function brancher(id){
+  if(canalId===id)return;
+  if(canal)sb.removeChannel(canal);
+  canalId=id;
+  const c=canal=sb.channel('salon-'+id);
+  c.on('broadcast',{event:'ecrit'},()=>ecrit(true))
+   .on('broadcast',{event:'maj'},()=>{ecrit(false);etat()})
+   .subscribe(st=>{if(st==='SUBSCRIBED')dire(c,'maj')});
+}
+function quitter(r){
+  if(canalId&&r!=='salon-'+canalId){
+    const c=canal,id=canalId;canal=null;canalId='';
+    if(live===id){live=null;sb.rpc('finir',{s:id,motif:'quitter'}).then(()=>{dire(c,'maj');sb.removeChannel(c)})}
+    else sb.removeChannel(c);
+  }
+  if(live&&r!=='salon-'+live){sb.rpc('finir',{s:live,motif:'quitter'}).then();live=null}
+}
+document.addEventListener('input',e=>{
+  if(e.target.form?.dataset.chat!==undefined&&Date.now()-frappe>1500){frappe=Date.now();dire(canal,'ecrit')}
+});
+
 const theme=t=>document.documentElement.dataset.theme=t;
 theme(store('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';theme(t);store('theme',t)};
@@ -273,9 +321,9 @@ view();
 
 // Temps réel et nombre de personnes connectées
 if(sb){
-  const ch=sb.channel('salle');
+  const ch=sb.channel('salle',{config:{presence:{key:moi}}});
   ch.on('postgres_changes',{event:'*',schema:'public',table:'posts'},load)
-    .on('presence',{event:'sync'},()=>{online=Object.keys(ch.presenceState()).length;list()})
+    .on('presence',{event:'sync'},()=>{online=Object.keys(ch.presenceState()).length;list();compteur()})
     .subscribe(s=>{if(s==='SUBSCRIBED')ch.track({})});
 }
 </script>
