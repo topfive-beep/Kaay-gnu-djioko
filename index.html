@@ -68,6 +68,8 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 @keyframes bat{to{transform:scale(1.15)}}
 @keyframes saut{30%{transform:translateY(-5px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.radar i,.radar .mark,#ecrit i{animation:none}.radar i{opacity:.25}}
+#porte{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);display:grid;place-items:center;padding:20px}
+#porte form{max-width:420px}#msg{z-index:30}
 </style>
 </head>
 <body>
@@ -157,14 +159,14 @@ function view(){
   const pseudo=`<input name="author" required minlength="2" maxlength="30" placeholder="Ton pseudonyme" aria-label="Ton pseudonyme" value="${esc(store('pseudo'))}">`;
   const area='<textarea name="body" required maxlength="2000" rows="4" placeholder="Ton message" aria-label="Ton message"></textarea>';
   let h;
-  if(sid())h=`<h2>Conversation privée</h2><p class="mini">Les autres visiteurs ne la voient pas. La modération peut la consulter.</p><p class="enligne" hidden></p><div id="chat">${recherche?RADAR:'Connexion…'}</div><div id="ecrit" aria-live="polite" hidden><div class="bulle"><i></i><i></i><i></i></div><span class="mini">En train d’écrire…</span></div><form data-chat hidden><input name="body" required maxlength="500" autocomplete="off" placeholder="Ton message" aria-label="Ton message"><button>Envoyer</button></form><p class="actions"><button data-a="fin" data-m="quitter">Terminer</button><button data-a="fin" data-m="signaler">Signaler</button><button data-a="fin" data-m="resolu" id="ok" hidden>Besoin comblé</button></p>`;
-  else if(r==='direct')h=`<h1>Discuter en direct</h1><p>Appuie et discute avec une autre personne connectée.</p><p class="enligne" hidden></p><p class="card">18 ans et plus. Texte seulement, respect obligatoire, pas de drague. Ne donne ni ton numéro ni ton adresse. Tu peux terminer ou signaler à tout moment.</p><button data-a="direct">J’accepte, trouver quelqu’un</button>`;
+  if(sid())h=`<h2>Conversation privée</h2><p class="mini">Les autres visiteurs ne la voient pas. La modération peut la consulter.</p><p id="qui"></p><p class="enligne" hidden></p><div id="chat">${recherche?RADAR:'Connexion…'}</div><div id="ecrit" aria-live="polite" hidden><div class="bulle"><i></i><i></i><i></i></div><span class="mini">En train d’écrire…</span></div><form data-chat hidden><input name="body" required maxlength="500" autocomplete="off" placeholder="Ton message" aria-label="Ton message"><button>Envoyer</button></form><p class="actions"><button data-a="fin" data-m="quitter">Terminer</button><button data-a="fin" data-m="signaler">Signaler</button><button data-a="fin" data-m="resolu" id="ok" hidden>Besoin comblé</button></p>`;
+  else if(r==='direct')h=`<h1>Discuter en direct</h1><p>Appuie et discute avec une autre personne connectée.</p><p class="enligne" hidden></p><p class="card">18 ans et plus. Texte seulement, respect obligatoire, pas de drague. Ne donne ni ton numéro ni ton adresse. Tu peux terminer ou signaler à tout moment. Ton partenaire voit ton prénom.</p><button data-a="direct">J’accepte, trouver quelqu’un</button>`;
   else if(r==='soutenir')h=`<h1>Soutenir KAAY GNU DJOKO</h1><p>KAAY GNU DJOKO est un projet communautaire conçu pour rapprocher les étudiants, encourager le partage des connaissances et construire un espace d’expression accessible à tous.</p><p>Votre contribution, quelle que soit sa valeur, nous aide à assurer le développement, l’entretien et l’amélioration de cette plateforme. Ensemble, faisons grandir cette initiative !</p>
     ${CONFIG.LIEN_DON?`<a class="btn" href="${esc(CONFIG.LIEN_DON)}" target="_blank" rel="noopener">Faire un don</a>`:'<button disabled>Faire un don (bientôt disponible)</button>'}
     ${CONFIG.WAVE?`<p>Wave : ${esc(CONFIG.WAVE)}</p>`:''}${CONFIG.ORANGE_MONEY?`<p>Orange Money : ${esc(CONFIG.ORANGE_MONEY)}</p>`:''}
     <h2>Utilisation des dons</h2><p>Hébergement, nom de domaine, entretien et nouvelles fonctionnalités. Un bilan des dons et des dépenses sera publié ici.</p><p>Les dons sont facultatifs : participer reste gratuit.</p>`;
   else if(r==='apropos')h=`<h1>À propos</h1><p>KAAY GNU DJOKO est une initiative communautaire qui vise à créer un espace d’expression, de dialogue et de partage entre les étudiants de l’Université Gaston Berger et toute personne intéressée par les échanges intellectuels.</p><p>Notre ambition est de favoriser la connaissance, la solidarité, l’ouverture d’esprit et le dialogue constructif. Ici, nous ne cherchons pas à créer des relations amoureuses, mais à rapprocher les esprits autour des idées.</p><h2>Nos valeurs</h2><ul><li>Liberté d’expression</li><li>Respect mutuel</li><li>Solidarité</li><li>Partage des connaissances</li><li>Ouverture d’esprit</li><li>Responsabilité</li></ul>`;
-  else if(r==='regles')h=`<h1>Règles et informations</h1><h2>Règles de la communauté</h2><p>Débats des idées, respecte les personnes. Insultes, harcèlement, discrimination, spam, drague et publication d’informations privées sont interdits.</p><h2>Conditions d’utilisation</h2><p>Chacun est responsable de ses messages. La modération peut masquer ou supprimer tout contenu contraire aux règles ou à la loi.</p><h2>Politique de confidentialité</h2><p>Aucun nom réel, e-mail ni numéro n’est demandé. Sont enregistrés : ton pseudonyme, tes messages, leurs dates, tes réactions, tes signalements et un identifiant technique, jamais affiché, qui sert à limiter les abus. Les conversations privées sont aussi enregistrées et la modération peut les consulter. Les hébergeurs peuvent conserver ton adresse IP dans leurs journaux techniques.</p><h2>Contact et suggestions</h2><p>${CONFIG.CONTACT?`<a href="mailto:${esc(CONFIG.CONTACT)}">${esc(CONFIG.CONTACT)}</a>`:'Adresse bientôt disponible.'}</p>`;
+  else if(r==='regles')h=`<h1>Règles et informations</h1><h2>Règles de la communauté</h2><p>Débats des idées, respecte les personnes. Insultes, harcèlement, discrimination, spam, drague et publication d’informations privées sont interdits.</p><h2>Conditions d’utilisation</h2><p>Chacun est responsable de ses messages. La modération peut masquer ou supprimer tout contenu contraire aux règles ou à la loi.</p><h2>Politique de confidentialité</h2><p>Ton prénom et ton nom sont demandés à l’entrée. Ils sont enregistrés quand tu utilises la discussion en direct ou l’aide privée : la modération les voit, ton partenaire du direct voit seulement ton prénom, et ils ne sont jamais affichés publiquement. Aucun e-mail ni numéro n’est demandé. Sont enregistrés : ton pseudonyme, tes messages, leurs dates, tes réactions, tes signalements et un identifiant technique, jamais affiché, qui sert à limiter les abus. Les conversations privées sont aussi enregistrées et la modération peut les consulter. Les hébergeurs peuvent conserver ton adresse IP dans leurs journaux techniques.</p><h2>Contact et suggestions</h2><p>${CONFIG.CONTACT?`<a href="mailto:${esc(CONFIG.CONTACT)}">${esc(CONFIG.CONTACT)}</a>`:'Adresse bientôt disponible.'}</p>`;
   else if(tid())h=`${demo}<a href="#discussions">Retour aux discussions</a><div id="liste">Chargement…</div><form>${pseudo}${area}<button>Répondre</button></form>`;
   else if(r==='discussions'||CATS[r])h=`<h1>${CATS[r]||'Discussions'}</h1>${demo}${INTRO[r]||''}<div class="tabs">${Object.entries({discussions:'Tout',...CATS}).map(([k,v])=>`<a href="#${k}"${k===r?' aria-current="page"':''}>${v}</a>`).join('')}</div>
     <input id="q" type="search" placeholder="Rechercher un sujet" aria-label="Rechercher un sujet">
@@ -189,7 +191,7 @@ async function session(){
 
 document.addEventListener('submit',async e=>{
   e.preventDefault();
-  const f=e.target;if('chat' in f.dataset)return envoyer(f);
+  const f=e.target;if('porte' in f.dataset)return entrer(f);if('chat' in f.dataset)return envoyer(f);
   const d=Object.fromEntries(new FormData(f)),t=tid();
   for(const k in d)d[k]=d[k].trim();
   if(!d.body||d.author.length<2||d.title==='')return toast('Remplis tous les champs (pseudo : 2 caractères au moins).');
@@ -235,6 +237,7 @@ const erreur=e=>toast(e.code==='P0001'?e.message:'Action impossible pour le mome
 async function prive(a,id,b){
   if(!sb)return toast('Disponible une fois le site connecté à Supabase.');
   if(!await session())return;
+  if(a!=='fin'){const {error:e}=await declarer();if(e)return erreur(e)}
   if(a==='fin'){
     if(b.dataset.m==='signaler'&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer le signalement';return}
     const {error}=await sb.rpc('finir',{s:sid(),motif:b.dataset.m});
@@ -271,6 +274,8 @@ async function etat(){
     :attente?RADAR
     :data.msgs.length?'':'<p>Vous êtes connectés. Dis bonjour !</p>');
   if(box.vu!==html){box.vu=html;box.innerHTML=html;box.lastElementChild?.scrollIntoView({block:'nearest'})}
+  const q=$('#qui');
+  if(data.direct&&!data.attente&&!q.textContent){const {data:n}=await sb.rpc('partenaire',{s});if(n&&s===sid())q.textContent='Tu discutes avec '+n+'.'}
   if(attente&&++tries%4===0){
     const {data:n}=await sb.rpc('direct',{ancien:s});
     if(n&&n!==s&&s===sid()){history.replaceState(null,'','#salon-'+n);live=n}
@@ -294,7 +299,7 @@ function ecrit(oui){const z=$('#ecrit');if(!z)return;z.hidden=!oui;clearTimeout(
 function brancher(id){
   if(canalId===id)return;
   if(canal)sb.removeChannel(canal);
-  canalId=id;
+  canalId=id;declarer().then();
   const c=canal=sb.channel('salon-'+id);
   c.on('broadcast',{event:'ecrit'},()=>ecrit(true))
    .on('broadcast',{event:'maj'},()=>{ecrit(false);etat()})
@@ -312,12 +317,26 @@ document.addEventListener('input',e=>{
   if(e.target.form?.dataset.chat!==undefined&&Date.now()-frappe>1500){frappe=Date.now();dire(canal,'ecrit')}
 });
 
+let identite=JSON.parse(store('identite')||'null');
+const declarer=()=>identite?sb.rpc('identifier',{p:identite.p,n:identite.n}):Promise.resolve({});
+function porte(){
+  if(identite)return;
+  const d=document.createElement('div');d.id='porte';
+  d.innerHTML='<form data-porte><span class="mark" aria-hidden="true"></span><h2>Bienvenue sur KAAY GNU DJOKO</h2><p>Indique ton prénom et ton nom pour entrer.</p><input name="prenom" required maxlength="40" autocomplete="given-name" placeholder="Prénom" aria-label="Prénom"><input name="nom" required maxlength="40" autocomplete="family-name" placeholder="Nom" aria-label="Nom"><p class="mini">Ils ne sont jamais affichés publiquement. En direct, ton partenaire voit seulement ton prénom. La modération peut voir ton nom complet.</p><button>Entrer</button></form>';
+  document.body.append(d);
+}
+function entrer(f){
+  const p=f.prenom.value.trim(),n=f.nom.value.trim(),ok=/^\p{L}[\p{L} '’-]{1,39}$/u;
+  if(!ok.test(p)||!ok.test(n))return toast('Écris ton prénom et ton nom (lettres seulement).');
+  identite={p,n};store('identite',JSON.stringify(identite));$('#porte').remove();
+}
+
 const theme=t=>document.documentElement.dataset.theme=t;
 theme(store('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';theme(t);store('theme',t)};
 $('#menu').onclick=e=>e.currentTarget.setAttribute('aria-expanded',$('#nav').classList.toggle('open'));
 addEventListener('hashchange',view);
-view();
+view();porte();
 
 // Temps réel et nombre de personnes connectées
 if(sb){
