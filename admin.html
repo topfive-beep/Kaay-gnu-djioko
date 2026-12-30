@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Administration – KAAY GNU DJOKO</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,sans-serif;max-width:800px;margin:auto;padding:1rem}
+input,textarea,select,button{font:inherit;padding:.5rem;margin:.2rem 0;box-sizing:border-box}
+#login input,textarea{width:100%}
+article{border:1px solid GrayText;border-radius:8px;padding:.8rem;margin:.6rem 0;overflow-wrap:anywhere}
+dialog{width:min(92vw,520px)}
+#msg{font-weight:600}
+</style>
+</head>
+<body>
+<h1>Administration</h1>
+<p id="msg" role="status"></p>
+<form id="login">
+  <input name="url" type="url" placeholder="URL du projet (https://xxxx.supabase.co)" required>
+  <input name="cle" placeholder="Clé publique (sb_publishable_…)" required>
+  <input name="email" type="email" placeholder="Votre e-mail" required>
+  <input name="password" type="password" placeholder="Mot de passe" required>
+  <button>Se connecter</button>
+</form>
+<section id="panneau" hidden>
+  <select id="choix"></select>
+  <button id="ajouter">Ajouter</button>
+  <button id="sortir">Se déconnecter</button>
+  <div id="liste"></div>
+</section>
+<dialog id="editeur"><form method="dialog">
+  <div id="champs"></div>
+  <button value="ok">Enregistrer</button>
+  <button value="non" formnovalidate>Annuler</button>
+</form></dialog>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm";
+
+const $ = (id) => document.getElementById(id);
+const dire = (t) => ($("msg").textContent = t);
+const texte = (v) => v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+const el = (tag, textContent = "", onclick = null) =>
+  Object.assign(document.createElement(tag), { textContent, onclick });
+const login = $("login");
+let db, tables = [];
+
+for (const n of ["url", "cle", "email"]) login.elements[n].value = localStorage.getItem("kg_" + n) || "";
+
+login.onsubmit = async (e) => {
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(login));
+  if (v.cle.includes("sb_secret_")) return dire("N’utilisez jamais la clé secrète ici.");
+  for (const n of ["url", "cle", "email"]) localStorage.setItem("kg_" + n, v[n].trim());
+  dire("Connexion…");
+  try {
+    db = createClient(v.url.trim(), v.cle.trim());
+    const { error } = await db.auth.signInWithPassword({ email: v.email.trim(), password: v.password });
+    if (error) throw error;
+    await ouvrir();
+  } catch (err) {
+    dire("Échec : " + err.message);
+  }
+};
+
+async function ouvrir() {
+  const { data, error } = await db.rpc("kg_tables");
+  if (error) throw new Error("exécutez d’abord admin.sql dans Supabase. " + error.message);
+  if (!data.length) throw new Error("connexion réussie, mais ce compte n’est pas l’administrateur.");
+  tables = data;
+  $("choix").replaceChildren(...tables.map((t) => el("option", t.nom)));
+  login.hidden = true;
+  $("panneau").hidden = false;
+  dire("");
+  await afficher();
+}
+
+const courante = () => tables.find((t) => t.nom === $("choix").value);
+const cle = (t, ligne) => Object.fromEntries(t.cles.map((k) => [k, ligne[k]]));
+
+async function afficher() {
+  const t = courante();
+  dire("");
+  let q = db.from(t.nom).select().limit(200);
+  const date = t.colonnes.find((c) => c === "created_at" || c === "cree_le");
+  if (date) q = q.order(date, { ascending: false });
+  const { data, error } = await q;
+  if (error) { $("liste").replaceChildren(); return dire(error.message); }
+  $("liste").replaceChildren(...data.map((ligne) => {
+    const a = el("article");
+    for (const c of t.colonnes) a.append(el("div", c + " : " + texte(ligne[c]).slice(0, 200)));
+    if (t.cles.length) a.append(el("button", "Modifier", () => editer(ligne)), " ",
+      el("button", "Supprimer", () => supprimer(ligne)));
+    return a;
+  }));
+  if (!data.length) $("liste").textContent = "Aucune ligne.";
+}
+
+async function resultat({ data, error }) {
+  await afficher();
+  dire(error ? error.message : data.length ? "Enregistré." : "Refusé : aucun droit sur cette ligne.");
+}
+
+async function supprimer(ligne) {
+  if (!confirm("Supprimer définitivement cette ligne ?")) return;
+  const t = courante();
+  resultat(await db.from(t.nom).delete().match(cle(t, ligne)).select());
+}
+
+function editer(ligne) {
+  const t = courante();
+  const zones = t.colonnes.map((c) => {
+    const z = el("textarea");
+    z.value = ligne ? texte(ligne[c]) : "";
+    const l = el("label", c);
+    l.append(z);
+    return { c, z, l, initial: z.value };
+  });
+  $("champs").replaceChildren(...zones.map((x) => x.l));
+  const d = $("editeur");
+  d.returnValue = "";
+  d.onclose = async () => {
+    if (d.returnValue !== "ok") return;
+    const v = {};
+    for (const { c, z, initial } of zones) {
+      if (z.value === initial) continue;
+      const objet = ligne && ligne[c] !== null && typeof ligne[c] === "object";
+      try { v[c] = z.value === "" ? null : objet ? JSON.parse(z.value) : z.value; }
+      catch { return dire("Format JSON invalide dans " + c); }
+    }
+    if (!Object.keys(v).length) return;
+    const q = ligne ? db.from(t.nom).update(v).match(cle(t, ligne)) : db.from(t.nom).insert(v);
+    resultat(await q.select());
+  };
+  d.showModal();
+}
+
+$("choix").onchange = afficher;
+$("ajouter").onclick = () => editer(null);
+$("sortir").onclick = async () => { await db.auth.signOut(); location.reload(); };
+</script>
+</body>
+</html>
