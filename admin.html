@@ -117,7 +117,12 @@ function editer(ligne) {
     z.value = ligne ? texte(ligne[c]) : "";
     const l = el("label", c);
     l.append(z);
-    return { c, z, l, initial: z.value };
+    let f;
+    if (c === "image_url") {
+      f = Object.assign(el("input"), { type: "file", accept: "image/*" });
+      l.append(f);
+    }
+    return { c, z, l, f, initial: z.value };
   });
   $("champs").replaceChildren(...zones.map((x) => x.l));
   const d = $("editeur");
@@ -125,7 +130,17 @@ function editer(ligne) {
   d.onclose = async () => {
     if (d.returnValue !== "ok") return;
     const v = {};
-    for (const { c, z, initial } of zones) {
+    for (const { c, z, f, initial } of zones) {
+      const image = f?.files[0];
+      if (image) {
+        dire("Envoi de l’image…");
+        const chemin = Date.now() + "-" + image.name.replace(/[^\w.-]/g, "_");
+        const bac = db.storage.from("kg-images");
+        const { error } = await bac.upload(chemin, image);
+        if (error) return dire("Image refusée : " + error.message);
+        v[c] = bac.getPublicUrl(chemin).data.publicUrl;
+        continue;
+      }
       if (z.value === initial) continue;
       const objet = ligne && ligne[c] !== null && typeof ligne[c] === "object";
       try { v[c] = z.value === "" ? null : objet ? JSON.parse(z.value) : z.value; }
