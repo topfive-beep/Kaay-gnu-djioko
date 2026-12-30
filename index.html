@@ -160,6 +160,7 @@ function view(){
   const area='<textarea name="body" required maxlength="2000" rows="4" placeholder="Ton message" aria-label="Ton message"></textarea>';
   let h;
   if(sid())h=`<h2>Conversation privée</h2><p class="mini">Les autres visiteurs ne la voient pas. La modération peut la consulter.</p><p id="qui"></p><p class="enligne" hidden></p><div id="chat">${recherche?RADAR:'Connexion…'}</div><div id="ecrit" aria-live="polite" hidden><div class="bulle"><i></i><i></i><i></i></div><span class="mini">En train d’écrire…</span></div><form data-chat hidden><input name="body" required maxlength="500" autocomplete="off" placeholder="Ton message" aria-label="Ton message"><button>Envoyer</button></form><p class="actions"><button data-a="fin" data-m="quitter">Terminer</button><button data-a="fin" data-m="signaler">Signaler</button><button data-a="fin" data-m="resolu" id="ok" hidden>Besoin comblé</button></p>`;
+  else if(r==='admin')h=`<h1>Administration</h1><form data-admin><input type="email" name="email" required placeholder="E-mail" aria-label="E-mail"><input type="password" name="mdp" required placeholder="Mot de passe" aria-label="Mot de passe"><button>Se connecter</button></form><div id="adm"></div>`;
   else if(r==='direct')h=`<h1>Discuter en direct</h1><p>Appuie et discute avec une autre personne connectée.</p><p class="enligne" hidden></p><p class="card">18 ans et plus. Texte seulement, respect obligatoire, pas de drague. Ne donne ni ton numéro ni ton adresse. Tu peux terminer ou signaler à tout moment. Ton partenaire voit ton prénom.</p><button data-a="direct">J’accepte, trouver quelqu’un</button>`;
   else if(r==='soutenir')h=`<h1>Soutenir KAAY GNU DJOKO</h1><p>KAAY GNU DJOKO est un projet communautaire conçu pour rapprocher les étudiants, encourager le partage des connaissances et construire un espace d’expression accessible à tous.</p><p>Votre contribution, quelle que soit sa valeur, nous aide à assurer le développement, l’entretien et l’amélioration de cette plateforme. Ensemble, faisons grandir cette initiative !</p>
     ${CONFIG.LIEN_DON?`<a class="btn" href="${esc(CONFIG.LIEN_DON)}" target="_blank" rel="noopener">Faire un don</a>`:'<button disabled>Faire un don (bientôt disponible)</button>'}
@@ -177,7 +178,7 @@ function view(){
   recherche=false;compteur();
   if(r==='solidarite')$('#main details').innerHTML=`<summary class="btn">Faire une demande discrète</summary><form><input type="hidden" name="author" value="Anonyme"><input type="hidden" name="category" value="solidarite"><input name="title" required maxlength="120" placeholder="De quoi as-tu besoin ?" aria-label="De quoi as-tu besoin ?">${area}<button>Envoyer ma demande</button></form>`;
   if($('#q'))$('#q').oninput=list;
-  scrollTo(0,0);load();etat();mes();
+  scrollTo(0,0);load();etat();mes();admin();
 }
 
 // Session anonyme, invisible pour l'étudiant, créée au premier envoi
@@ -191,7 +192,7 @@ async function session(){
 
 document.addEventListener('submit',async e=>{
   e.preventDefault();
-  const f=e.target;if('porte' in f.dataset)return entrer(f);if('chat' in f.dataset)return envoyer(f);
+  const f=e.target;if('porte' in f.dataset)return entrer(f);if('admin' in f.dataset)return connexion(f);if('chat' in f.dataset)return envoyer(f);
   const d=Object.fromEntries(new FormData(f)),t=tid();
   for(const k in d)d[k]=d[k].trim();
   if(!d.body||d.author.length<2||d.title==='')return toast('Remplis tous les champs (pseudo : 2 caractères au moins).');
@@ -330,6 +331,36 @@ function entrer(f){
   if(!ok.test(p)||!ok.test(n))return toast('Écris ton prénom et ton nom (lettres seulement).');
   identite={p,n};store('identite',JSON.stringify(identite));$('#porte').remove();
 }
+
+async function connexion(f){
+  if(!sb)return;
+  const {error}=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.mdp.value});
+  if(error)return toast('E-mail ou mot de passe incorrect.');
+  const r=await sb.rpc('admin_liste');
+  if(r.error){await sb.auth.signOut();return erreur(r.error)}
+  f.reset();admin();
+}
+async function admin(){
+  const box=$('#adm');if(!box||!sb)return;
+  const {data,error}=await sb.rpc('admin_liste');
+  if(error||!data)return;
+  $('[data-admin]').hidden=true;
+  const btn=(a,c,t)=>`<button data-adm="${a}" data-c="${c}">${t}</button>`;
+  box.innerHTML=`<p class="actions">${btn('interdire','','Interdire un mot')}${btn('sortir','','Se déconnecter')}</p><h2>Conversations signalées</h2>`
+    +(data.mp.map(m=>`<article class="card"><div class="mini">${esc(m.prenom)} ${esc(m.nom)}</div><p>${esc(m.body)}</p><div class="actions">${btn('classer',m.salon,'Classer la conversation')}</div></article>`).join('')||'<p>Aucune.</p>')
+    +'<h2>Publications</h2>'
+    +data.posts.map(x=>`<article class="card"><div class="mini">${esc(x.author)}, signalements : ${+x.reports}${x.hidden?', masquée':''}</div><p><b>${esc(x.title)}</b> ${esc(x.body)}</p><div class="actions">${x.hidden?btn('afficher',x.id,'Afficher'):btn('masquer',x.id,'Masquer')}${btn('supprimer',x.id,'Supprimer')}</div></article>`).join('');
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-adm]');if(!b)return;
+  const a=b.dataset.adm;let c=b.dataset.c;
+  if(a==='sortir'){await sb.auth.signOut();return view()}
+  if(a==='interdire'){c=prompt('Mot à interdire');if(!c?.trim())return}
+  if(a==='supprimer'&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer la suppression';return}
+  const {error}=await sb.rpc('admin_action',{a,cible:c});
+  if(error)return erreur(error);
+  toast('C’est fait.');admin();
+});
 
 const theme=t=>document.documentElement.dataset.theme=t;
 theme(store('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
